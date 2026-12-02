@@ -23,11 +23,20 @@ class Vote(commands.Cog):
 
     def save(self):
         save_data(DATA_FILE, self.votes)
+        
+    def build_result_message(self, title, poll):
+        """Build a message that shows the vote count for each option."""
+        message = f"{title}\n"
+        for number, (option, voters) in enumerate(poll["options"].items(), start=1):
+            count = len(voters)
+            unit = "vote" if count == 1 else "votes"
+            message += f"\n{number}. {option}: {count} {unit}"
+        return message
 
     
     @commands.group(name="vote", invoke_without_command=True)
-    async def vote(self, ctx, question: str, option: str):
-        """!vote "Question" "Option" : Cast your vote"""
+    async def vote(self, ctx, question: str, number: str):
+        """!vote "Question" 1 : Cast your vote"""
 
         # checks whether the vote already exists, if does not exist, inform user
         if question not in self.votes:
@@ -39,26 +48,38 @@ class Vote(commands.Cog):
             await ctx.send("This vote has already ended!")
             return
 
-        # checks that the selected option exists, if not, vote cannot happen
-        if option not in self.votes[question]["options"]:
-            await ctx.send("This option does not exist!")
+        options = self.votes[question]["options"]
+        option_names = list(options.keys())
+
+        # converts the option number into an index, if not a number, inform user
+        try:
+            index = int(number) - 1
+        except ValueError:
+            await ctx.send("Please vote with an option number. Example: !vote \"Question\" 1")
             return
+
+        # checks that the number is in range, if not, vote cannot happen
+        if not 0 <= index < len(option_names):
+            await ctx.send(f"Please choose a number between 1 and {len(option_names)}.")
+            return
+
+        option = option_names[index]
 
         # get user's Discord ID
         user_id = str(ctx.author.id)
 
         # removes the user's previous vote, if one exists
-        for option_votes in self.votes[question]["options"].values():
+        for option_votes in options.values():
             if user_id in option_votes:
                 option_votes.remove(user_id)
 
         # adds the user's new vote
-        self.votes[question]["options"][option].append(user_id)
+        options[option].append(user_id)
 
         # saves updated vote
         self.save()
 
-        await ctx.send(f"Your vote for {option} has been recorded!")
+        await ctx.send(f"Your vote for {number}. {option} has been recorded!")
 
 
     
@@ -69,6 +90,11 @@ class Vote(commands.Cog):
         # checks that there are at least 2 vote options, if not, inform user of 2 option requirement
         if len(options) < 2:
             await ctx.send("You need at least 2 options to create a vote!")
+            return
+        
+        # checks that all options are different from each other
+        if len(set(options)) != len(options):
+            await ctx.send("Options must be different from each other!")
             return
 
         # checks that a vote option with the same question doesn't already exist, prevent duplicates
@@ -91,7 +117,11 @@ class Vote(commands.Cog):
         # saves vote
         self.save()
 
-        await ctx.send(f"Vote created successfully: {question}")
+        option_lines = "\n".join(f"{number}. {name}" for number, name in enumerate(options, start=1))
+        await ctx.send(
+            f"Vote created successfully: \n{question}\n{option_lines}\n\n"
+            f"Vote with: !vote \"{question}\" 1"
+        )
 
 
     
@@ -108,12 +138,7 @@ class Vote(commands.Cog):
         poll = self.votes[question]
 
         # building the message to display results
-        result_message = f"Results for: {question}\n"
-
-        # goes through each option and counts it's votes
-        for option, voters in poll["options"].items():
-            vote_count = len(voters)
-            result_message += f"\n{option}: {vote_count} votes"
+        result_message = self.build_result_message(f"Results for: {question}", poll)
 
         # shows whether the vote option is closed or open
         if poll["is_open"]:
@@ -149,12 +174,7 @@ class Vote(commands.Cog):
         self.save()
 
         # building final results message
-        result_message = f"Final results for: {question}\n"
-
-        # counts votes for each option
-        for option, voters in poll["options"].items():
-            vote_count = len(voters)
-            result_message += f"\n{option}: {vote_count} votes"
+        result_message = self.build_result_message(f"Final results for: {question}", poll)
 
         # sends final results
         await ctx.send(result_message)
