@@ -51,26 +51,19 @@ class Announcement(commands.Cog):
         await ctx.send(f"📢 New announcement: {message}")
 
     @announcement.command(name="delete")
-    async def announcement_delete(self, ctx, *, target: str):
-        """!announcement delete "Message" or !announcement delete 1 : Delete an announcement"""
-        target = target.strip("\"")
-        removed = None
+    async def announcement_delete(self, ctx, number: str):
+        """!announcement delete 1 : Delete an announcement by its number"""
+        try:
+            index = int(number) - 1
+        except ValueError:
+            await ctx.send("Please enter a number. Example: `!announcement delete 1`")
+            return
 
-        if target.isdigit():
-            index = int(target) - 1
-            if 0 <= index < len(self.announcements):
-                removed = self.announcements.pop(index)
-        else:
-            for item in self.announcements:
-                if item["message"] == target:
-                    removed = item
-                    self.announcements.remove(item)
-                    break
-
-        if removed is None:
+        if not 0 <= index < len(self.announcements):
             await ctx.send("Announcement not found. Check `!announcement` for the list.")
             return
 
+        removed = self.announcements.pop(index)
         self.save()
         await ctx.send(f"🗑️ Deleted announcement: {removed['message']}")
 
