@@ -7,6 +7,13 @@ from storage import load_data, save_data
 
 DATA_FILE = "todo.json"
 
+# Data structure (todo.json):
+# {
+#     "user_id": [
+#         {"task": "Write the report", "done": False},
+#         {"task": "Make slides", "done": True}
+#     ]
+# }
 
 class Todo(commands.Cog):
     """To-do list commands (Developer 3)"""
